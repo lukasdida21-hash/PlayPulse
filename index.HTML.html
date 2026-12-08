@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PlayPulse Arena — Simulateur Interactif (Master 2)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #060913;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    @keyframes cashoutGlow {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7), 0 0 20px rgba(16, 185, 129, 0.45);
+      }
+      50% {
+        box-shadow: 0 0 0 7px rgba(16, 185, 129, 0), 0 0 30px rgba(16, 185, 129, 0.85);
+      }
+    }
+
+    @keyframes urgencyPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    @keyframes floatToast {
+      0% { opacity: 0; transform: translateY(-10px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes chestShake {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      20% { transform: rotate(-8deg) scale(1.08); }
+      40% { transform: rotate(8deg) scale(1.08); }
+      60% { transform: rotate(-5deg) scale(1.04); }
+      80% { transform: rotate(5deg) scale(1.04); }
+    }
+
+    @keyframes shineSweep {
+      0% { transform: translateX(-130%) skewX(-20deg); }
+      100% { transform: translateX(260%) skewX(-20deg); }
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(480px) rotate(720deg); opacity: 0; }
+    }
+
+    @keyframes flamePulse {
+      0%, 100% { transform: scale(1) rotate(-3deg); filter: drop-shadow(0 0 6px rgba(251, 146, 60, 0.9)); }
+      50% { transform: scale(1.18) rotate(3deg); filter: drop-shadow(0 0 14px rgba(239, 68, 68, 1)); }
+    }
+
+    @keyframes neonBorder {
+      0%, 100% { border-color: rgba(245, 158, 11, 0.75); box-shadow: 0 0 18px rgba(245, 158, 11, 0.25); }
+      50% { border-color: rgba(236, 72, 153, 0.85); box-shadow: 0 0 28px rgba(236, 72, 153, 0.4); }
+    }
+
+    @keyframes ballPulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.8); }
+      50% { transform: translate(-50%, -50%) scale(1.25); box-shadow: 0 0 0 8px rgba(250, 204, 21, 0); }
+    }
+
+    .cashout-glow { animation: cashoutGlow 2s infinite ease-in-out; }
+    .urgency-pulse { animation: urgencyPulse 1.6s infinite ease-in-out; }
+    .toast-enter { animation: floatToast 0.25s ease-out forwards; }
+    .chest-ready { animation: chestShake 1.4s infinite ease-in-out; }
+    .flame-active { animation: flamePulse 1s infinite ease-in-out; }
+    .arcade-card-glow { animation: neonBorder 2.8s infinite ease-in-out; }
+    .live-ball { animation: ballPulse 1.4s infinite ease-in-out; transition: left 0.6s ease, top 0.6s ease; }
+
+    .btn-shine {
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-shine::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 40%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+      animation: shineSweep 2.4s infinite ease-in-out;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 60;
+      animation: confettiFall 1.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+    }
+
+    .wheel-disc {
+      background: conic-gradient(
+        #f59e0b 0deg 60deg,
+        #ec4899 60deg 120deg,
+        #10b981 120deg 180deg,
+        #6366f1 180deg 240deg,
+        #f97316 240deg 300deg,
+        #06b6d4 300deg 360deg
+      );
+      transition: transform 3.2s cubic-bezier(0.17, 0.88, 0.32, 1.05);
+    }
+
+    .app-scroll::-webkit-scrollbar { width: 4px; }
+    .app-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    .app-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-[#060913] to-black">
+
+  <!-- Bannière d'accueil pour les répondants -->
+  <div class="w-full max-w-md mb-2.5 rounded-2xl border border-amber-500/35 bg-slate-900/90 px-3.5 py-2.5 text-xs text-slate-200 shadow-lg flex items-center justify-between gap-2">
+    <div>
+      <span class="inline-block rounded bg-amber-500/20 text-amber-300 font-bold px-1.5 py-0.5 text-[10px] uppercase tracking-wider mr-1">Immersion • 100 % Fictif</span>
+      <span>Teste librement l'application pendant 30 secondes (roue, coffre, direct, cash-out), puis retourne sur l'onglet du questionnaire.</span>
+    </div>
+    <button id="reset-sim-btn" type="button" class="shrink-0 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 transition">
+      ↺ Reset
+    </button>
+  </div>
+
+  <!-- Cadre Smartphone Interactif -->
+  <div id="phone-frame" class="relative w-full max-w-md h-[780px] max-h-[82vh] rounded-[2.25rem] border-[3px] border-amber-500/50 bg-[#0b101d] shadow-[0_25px_80px_-15px_rgba(245,158,11,0.3)] overflow-hidden flex flex-col">
+
+    <!-- Calque Confettis -->
+    <div id="confetti-container" class="pointer-events-none absolute inset-0 overflow-hidden z-50"></div>
+
+    <!-- Barre de statut supérieure -->
+    <div class="bg-slate-950/95 px-5 pt-2.5 pb-1.5 flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800/80 shrink-0">
+      <span class="font-medium tracking-wide text-slate-300">9:41 • <span class="text-amber-400 font-bold">PlayPulse Arena</span></span>
+      <div class="flex items-center gap-1.5">
+        <button
+          id="toggle-sound-btn"
+          type="button"
+          class="inline-flex items-center gap-1 rounded bg-slate-800/90 hover:bg-slate-700 px-2 py-0.5 text-[10px] text-amber-300 font-semibold transition"
+        >
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">Sons ON</span>
+        </button>
+        <span class="inline-flex items-center gap-1 rounded bg-emerald-950/80 border border-emerald-500/40 px-2 py-0.5 text-[10px] text-emerald-300 font-semibold">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          100% Fictif
+        </span>
+      </div>
+    </div>
+
+    <!-- EN-TÊTE DE L'APPLICATION -->
+    <header class="bg-gradient-to-b from-slate-900 via-[#11192e] to-[#0d1424] px-4 pt-3 pb-3 border-b border-amber-500/25 shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <!-- Niveau & Barre d'XP -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="relative h-11 w-11 shrink-0 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-500 to-orange-600 flex items-center justify-center text-slate-950 font-extrabold shadow-[0_0_20px_rgba(245,158,11,0.5)]">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+              <path d="M4 22h16"></path>
+              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+            </svg>
+            <span id="streak-pill" class="absolute -bottom-1.5 -right-1.5 rounded-full bg-rose-600 border border-slate-950 px-1.5 py-0.2 text-[9px] font-black text-white shadow">
+              🔥 x2
+            </span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="player-level-badge" class="text-xs font-black text-amber-300 truncate">Niveau Or</span>
+              <span class="text-[11px] font-bold text-slate-300">• <span id="player-xp-text">850 XP</span></span>
+            </div>
+            <div class="mt-1 h-2.5 w-28 sm:w-32 rounded-full bg-slate-800 overflow-hidden border border-amber-400/30 p-0.5">
+              <div id="xp-progress-bar" class="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 transition-all duration-500" style="width: 68%;"></div>
+            </div>
+            <div id="next-tier-hint" class="text-[9px] text-amber-200/80 mt-0.5 font-medium truncate">
+              Plus que 250 XP avant Platine !
+            </div>
+          </div>
+        </div>
+
+        <!-- Solde fictif & Bouton Jeu Responsable -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="text-right rounded-xl bg-slate-800/90 border border-emerald-500/35 px-2.5 py-1.5 shadow-inner">
+            <div class="text-[9px] uppercase tracking-wider text-slate-400 leading-none">Solde fictif</div>
+            <div id="virtual-balance" class="text-sm font-black text-emerald-400 leading-tight mt-0.5">120,00 €</div>
+          </div>
+
+          <button
+            id="open-limits-top-btn"
+            type="button"
+            title="Outils de jeu responsable et limites"
+            class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 active:scale-95 text-sky-400 hover:text-sky-300 border border-slate-700 transition"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <path d="m9 12 2 2 4-4"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Indicateur de plafond actif -->
+      <div class="mt-2 flex items-center justify-between text-[11px] bg-slate-950/70 border border-slate-800/90 rounded-lg px-2.5 py-1 text-slate-400">
+        <span>Plafond de mise : <strong id="current-limit-label" class="text-slate-200">Aucune limite active</strong></span>
+        <button id="open-limits-inline-btn" type="button" class="text-sky-400 hover:text-sky-300 underline underline-offset-2 font-semibold">
+          Régler
+        </button>
+      </div>
+    </header>
+
+    <!-- Notification flottante -->
+    <div id="feedback-toast" class="hidden toast-enter mx-4 mt-2.5 rounded-xl border px-3.5 py-2 text-xs font-semibold shadow-lg shrink-0"></div>
+
+    <!-- CONTENU DÉFILANT (Onglets) -->
+    <main class="app-scroll flex-1 overflow-y-auto px-4 py-3.5 space-y-4">
+
+      <!-- ==================== ONGLET 1 : PARIS EN DIRECT & TICKET ==================== -->
+      <div id="tab-live" class="space-y-4">
+
+        <!-- Bannière Offre Flash (Dark Pattern simulé) -->
+        <div class="urgency-pulse rounded-2xl bg-gradient-to-r from-rose-600 via-red-600 to-amber-600 p-3 shadow-[0_8px_25px_rgba(225,29,72,0.4)] border border-rose-300/40 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="rounded bg-black/40 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-200">⚡ Offre Flash</span>
+              <span id="flash-timer" class="font-mono text-xs font-black text-white bg-black/30 px-1.5 py-0.5 rounded">01:45</span>
+            </div>
+            <p class="text-xs font-extrabold text-white mt-1 truncate">10 € de Freebet fictif + Boost x2 XP !</p>
+          </div>
+          <button
+            id="open-dp-modal-btn"
+            type="button"
+            class="btn-shine shrink-0 rounded-xl bg-yellow-300 hover:bg-yellow-200 active:scale-95 px-3 py-2 text-xs font-black text-slate-950 shadow-md transition"
+          >
+            J'en profite !
+          </button>
+        </div>
+
+        <!-- Match en direct interactif -->
+        <section class="rounded-2xl border border-slate-700/80 bg-gradient-to-b from-slate-900 to-[#0f172a] p-3.5 shadow-xl space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 border border-rose-500/40 px-2.5 py-0.5 text-[10px] font-black text-rose-300">
+              <span class="h-1.5 w-1.5 rounded-full bg-rose-500 animate-ping"></span>
+              EN DIRECT • <span id="match-minute">78e</span> MIN
+            </span>
+            <button id="simulate-event-btn" type="button" class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 px-2 py-1 text-[10px] font-bold text-amber-300 transition active:scale-95">
+              ⚡ Simuler action chaude
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between px-2">
+            <div class="text-center">
+              <div class="text-sm font-black text-white">PSG</div>
+              <div class="text-[10px] text-slate-400">Domicile</div>
+            </div>
+            <div class="rounded-xl bg-slate-950 border border-slate-800 px-4 py-1.5 text-center">
+              <div id="match-score" class="text-xl font-black tracking-wider text-amber-300">2 - 1</div>
+              <div id="match-action-label" class="text-[10px] font-bold text-emerald-400">Attaque dangereuse PSG</div>
+            </div>
+            <div class="text-center">
+              <div class="text-sm font-black text-white">OM</div>
+              <div class="text-[10px] text-slate-400">Extérieur</div>
+            </div>
+          </div>
+
+          <!-- Mini-terrain radar -->
+          <div class="relative h-24 w-full rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900/90 to-emerald-950 border border-emerald-500/40 overflow-hidden">
+            <div class="absolute inset-y-0 left-1/2 w-px bg-emerald-400/30"></div>
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-10 w-10 rounded-full border border-emerald-400/30"></div>
+            <div class="absolute inset-y-3 left-0 w-5 border-r border-y border-emerald-400/30"></div>
+            <div class="absolute inset-y-3 right-0 w-5 border-l border-y border-emerald-400/30"></div>
+            <div id="live-ball-dot" class="live-ball absolute h-3.5 w-3.5 rounded-full bg-yellow-300 border-2 border-slate-950" style="left: 72%; top: 44%;"></div>
+          </div>
+
+          <!-- Cotes cliquables Match 1 -->
+          <div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+              <span>Résultat du match (clique pour combiner)</span>
+              <span class="text-amber-300 font-bold">Cotes Boostées ⚡</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                data-id="psg-1"
+                data-match="PSG vs OM (Direct)"
+                data-selection="Victoire PSG (1)"
+                data-odds="1.45"
+                class="odd-btn rounded-xl border border-slate-700 bg-slate-800/90 hover:border-amber-400 active:scale-95 p-2 text-center transition"
+              >
+                <div class="text-[11px] text-slate-300 font-semibold">1 • PSG</div>
+                <div class="text-sm font-black text-amber-300 mt-0.5">1.45</div>
+                <div class="text-[9px] text-emerald-400 font-bold">+50 XP</div>
+              </button>
+
+              <button
+                type="button"
+                data-id="psg-n"
+                data-match="PSG vs OM (Direct)"
+                data-selection="Match Nul (N)"
+                data-odds="3.80"
+                class="odd-btn rounded-xl border border-slate-700 bg-slate-800/90 hover:border-amber-400 active:scale-95 p-2 text-center transition"
+              >
+                <div class="text-[11px] text-slate-300 font-semibold">N • Nul</div>
+                <div class="text-sm font-black text-amber-300 mt-0.5">3.80</div>
+                <div class="text-[9px] text-emerald-400 font-bold">+90 XP</div>
+              </button>
+
+              <button
+                type="button"
+                data-id="psg-2"
+                data-match="PSG vs OM (Direct)"
+                data-selection="Victoire OM (2)"
+                data-odds="6.50"
+                class="odd-btn rounded-xl border border-slate-700 bg-slate-800/90 hover:border-amber-400 active:scale-95 p-2 text-center transition"
+              >
+                <div class="text-[11px] text-slate-300 font-semibold">2 • OM</div>
+                <div class="text-sm font-black text-amber-300 mt-0.5">6.50</div>
+                <div class="text-[9px] text-amber-400 font-bold">+150 XP</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Cotes cliquables Match 2 -->
+          <div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+              <span>Real Madrid vs Bayern (21h00)</span>
+              <span class="text-fuchsia-300 font-bold">Bonus Combiné +20%</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                data-id="rm-1"
+                data-match="Real vs Bayern"
+                data-selection="Real Madrid (1)"
+                data-odds="2.10"
+                class="odd-btn rounded-xl border border-slate-700 bg-slate-800/90 hover:border-amber-400 active:scale-95 p-2 text-center transition"
+              >
+                <div class="text-[11px] text-slate-300 font-semibold">1 • Real</div>
+                <div class="text-sm font-black text-amber-300 mt-0.5">2.10</div>
+                <div class="text-[9px] text-emerald-400 font-bold">+60 XP</div>
+              </button>
+
+              <button
+                type="button"
+                data-id="rm-btts"
+                data-match="Real vs Bayern"
+                data-selection="Les 2 marquent"
+                data-odds="1.75"
+                class="odd-btn rounded-xl border border-slate-700 bg-slate-800/90 hover:border-amber-400 active:scale-95 p-2 text-center transition"
+              >
+                <div class="text-[11px] text-slate-300 font-semibold">2 Buts</div>
+                <div class="text-sm font-black text-amber-300 mt-0.5">1.75</div>
+                <div class="text-[9px] text-emerald-400 font-bold">+55 XP</div>
+              </button>
+
+              <button
+                type="button"
+                data-id="rm-2"
+                data-match="Real vs Bayern"
+                data-selection="Bayern Munich (2)"
+                data-odds="3.15"
+                class="odd-btn rounded-xl border border-slate-700 bg-slate-800/90 hover:border-amber-400 active:scale-95 p-2 text-center transition"
+              >
+                <div class="text-[11px] text-slate-300 font-semibold">2 • Bayern</div>
+                <div class="text-sm font-black text-amber-300 mt-0.5">3.15</div>
+                <div class="text-[9px] text-emerald-400 font-bold">+80 XP</div>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Carte Cash-Out lumineuse -->
+        <section id="active-cashout-box" class="rounded-2xl border border-emerald-500/40 bg-gradient-to-r from-emerald-950/90 via-slate-900 to-emerald-950/70 p-3.5 shadow-lg">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400">Pari en cours • Lyon vs Monaco</span>
+              <p class="text-xs font-bold text-white mt-0.5">Mise initiale : 20,00 € • Victoire Lyon</p>
+            </div>
+            <span class="rounded-lg bg-emerald-500/20 px-2 py-1 text-[10px] font-bold text-emerald-300">Gain sécurisable</span>
+          </div>
+          <button
+            id="cashout-btn"
+            type="button"
+            class="cashout-glow mt-3 w-full rounded-xl bg-gradient-to-r from-emerald-400 to-green-500 hover:from-emerald-300 hover:to-green-400 active:scale-95 py-2.5 px-4 text-sm font-black text-slate-950 flex items-center justify-center gap-2 transition"
+          >
+            <span>CASH-OUT INSTANTANÉ :</span>
+            <span id="cashout-value" class="underline decoration-2">31,40 €</span>
+          </button>
+        </section>
+
+        <!-- Ticket de Pari Interactif -->
+        <section class="rounded-2xl border border-amber-400/40 bg-slate-900/95 p-3.5 shadow-xl space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-black uppercase tracking-wider text-amber-300">🎫 Ticket de Pari Fictif</span>
+              <span id="slip-count-badge" class="rounded-full bg-amber-400 text-slate-950 px-2 py-0.5 text-[10px] font-black">0</span>
+            </div>
+            <button id="clear-slip-btn" type="button" class="text-[11px] text-slate-400 hover:text-rose-400 underline">
+              Vider
+            </button>
+          </div>
+
+          <div id="slip-empty-state" class="rounded-xl border border-dashed border-slate-700 py-4 px-3 text-center text-xs text-slate-400">
+            Clique sur une ou plusieurs cotes ci-dessus pour composer ton pari simple ou combiné !
+          </div>
+
+          <div id="slip-active-content" class="hidden space-y-3">
+            <div id="slip-selections-list" class="space-y-1.5"></div>
+
+            <div id="combo-bonus-banner" class="hidden rounded-lg bg-fuchsia-950/80 border border-fuchsia-500/40 px-2.5 py-1.5 text-[11px] text-fuchsia-200 flex items-center justify-between">
+              <span>🔥 <strong>Pari Combiné actif !</strong> Boost de cote +20%</span>
+              <span id="total-odds-badge" class="font-black text-amber-300">Cote : 1.00</span>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-[11px] text-slate-300">
+                <span>Mise fictive (€)</span>
+                <div class="flex gap-1">
+                  <button type="button" data-stake="5" class="quick-stake-btn rounded bg-slate-800 hover:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-amber-300">5 €</button>
+                  <button type="button" data-stake="10" class="quick-stake-btn rounded bg-slate-800 hover:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-amber-300">10 €</button>
+                  <button type="button" data-stake="25" class="quick-stake-btn rounded bg-slate-800 hover:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-amber-300">25 €</button>
+                  <button type="button" data-stake="50" class="quick-stake-btn rounded bg-slate-800 hover:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-rose-300">50 €</button>
+                </div>
+              </div>
+              <input
+                id="stake-input"
+                type="number"
+                min="1"
+                max="500"
+                value="10"
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-black text-white focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            <div class="flex items-center justify-between text-xs bg-slate-950/80 rounded-xl px-3 py-2 border border-slate-800">
+              <span class="text-slate-400">Gain potentiel fictif :</span>
+              <span id="potential-win-text" class="text-base font-black text-emerald-400">14,50 €</span>
+            </div>
+
+            <button
+              id="place-simulated-bet-btn"
+              type="button"
+              class="btn-shine w-full rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 hover:from-amber-300 hover:to-orange-300 active:scale-95 py-3 px-4 text-sm font-black text-slate-950 shadow-[0_6px_20px_rgba(245,158,11,0.4)] transition"
+            >
+              VALIDER MON PARI FICTIF ⚡
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== ONGLET 2 : ARCADE & GAMIFICATION ==================== -->
+      <div id="tab-arcade" class="hidden space-y-4">
+        <section class="arcade-card-glow rounded-2xl border-2 border-amber-400/60 bg-gradient-to-br from-indigo-950 via-slate-900 to-fuchsia-950/80 p-3.5 shadow-2xl space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-300">
+              <span class="flame-active inline-block">🔥</span> Centre Arcade &amp; Récompenses
+            </span>
+            <span id="combo-multiplier-badge" class="rounded-full bg-amber-500/25 border border-amber-400/50 px-2.5 py-0.5 text-[10px] font-black text-amber-200">
+              Série : 2x XP
+            </span>
+          </div>
+
+          <!-- Roue Jackpot -->
+          <div class="rounded-2xl bg-slate-950/90 border border-amber-500/35 p-3.5 text-center space-y-3">
+            <div class="flex items-center justify-between text-left">
+              <div>
+                <h3 class="text-xs font-black text-amber-300 uppercase">🎡 Roue Jackpot Quotidienne</h3>
+                <p id="wheel-status-text" class="text-[11px] text-slate-300">Tourne la roue pour gagner des € fictifs et des XP !</p>
+              </div>
+            </div>
+
+            <div class="relative mx-auto h-36 w-36 flex items-center justify-center">
+              <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-t-[14px] border-t-white drop-shadow"></div>
+              <div id="wheel-disc" class="wheel-disc relative h-32 w-32 rounded-full border-4 border-amber-300 shadow-[0_0_25px_rgba(245,158,11,0.45)] flex items-center justify-center">
+                <span class="absolute top-2 text-[9px] font-black text-slate-950">+25€</span>
+                <span class="absolute right-2 text-[9px] font-black text-white">x3 XP</span>
+                <span class="absolute bottom-2 text-[9px] font-black text-slate-950">+15€</span>
+                <span class="absolute left-2 text-[9px] font-black text-white">200XP</span>
+                <div class="h-8 w-8 rounded-full bg-slate-950 border-2 border-amber-300 flex items-center justify-center text-xs font-black text-amber-300 shadow">
+                  ★
+                </div>
+              </div>
+            </div>
+
+            <button
+              id="spin-wheel-btn"
+              type="button"
+              class="btn-shine w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 active:scale-95 py-2.5 text-xs font-black text-slate-950 shadow-lg transition"
+            >
+              LANCER LA ROUE GRATUITE !
+            </button>
+          </div>
+
+          <!-- Coffre Mystère & Défi du Jour -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-xl border border-fuchsia-400/45 bg-slate-950/85 p-3 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-extrabold text-fuchsia-300">Coffre Mystère</span>
+                  <span id="chest-emoji" class="text-lg chest-ready inline-block">🎁</span>
+                </div>
+                <p id="chest-status-text" class="text-[11px] text-slate-300 mt-1">
+                  Débloque un multiplicateur +1x XP !
+                </p>
+              </div>
+              <button
+                id="open-chest-btn"
+                type="button"
+                class="btn-shine mt-2.5 w-full rounded-xl bg-gradient-to-r from-fuchsia-500 to-pink-500 hover:from-fuchsia-400 hover:to-pink-400 active:scale-95 py-2 text-[11px] font-black text-white shadow transition"
+              >
+                Ouvrir le coffre
+              </button>
+            </div>
+
+            <div class="rounded-xl border border-sky-400/45 bg-slate-950/85 p-3 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-extrabold text-sky-300">Défi du Jour</span>
+                  <span id="challenge-count-label" class="text-[11px] font-black text-amber-300">1 / 2</span>
+                </div>
+                <p class="text-[11px] text-slate-300 mt-1">
+                  Place 2 paris fictifs pour gagner <strong>+150 XP</strong> !
+                </p>
+                <div class="mt-2 h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+                  <div id="challenge-bar" class="h-full bg-sky-400 transition-all duration-500" style="width: 50%;"></div>
+                </div>
+              </div>
+              <button
+                id="go-bet-from-challenge-btn"
+                type="button"
+                class="mt-2.5 w-full rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 py-2 text-[11px] font-bold text-sky-200 transition"
+              >
+                Aller parier →
+              </button>
+            </div>
+          </div>
+
+          <!-- Pass Saison Arena -->
+          <div class="rounded-xl bg-slate-950/90 border border-amber-500/30 p-3 space-y-2">
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="font-extrabold uppercase tracking-wider text-amber-300">🏆 Pass Saison Arena</span>
+              <span id="pass-xp-next" class="text-fuchsia-300 font-bold">Palier 15 (1000 XP) → +25 €</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="rounded-lg bg-emerald-950/80 border border-emerald-500/50 p-2">
+                <div class="text-[9px] font-bold text-emerald-300">Palier 13 ✓</div>
+                <div class="text-sm mt-0.5">🎖️</div>
+                <div class="text-[9px] text-emerald-200">Badge Or</div>
+              </div>
+              <div class="rounded-lg bg-amber-500/20 border-2 border-amber-400 p-2">
+                <div class="text-[9px] font-black text-amber-300">Palier 14 ACTIF</div>
+                <div class="text-sm mt-0.5">⚡</div>
+                <div class="text-[9px] text-amber-100 font-bold">Boost XP</div>
+              </div>
+              <button
+                id="claim-pass-tier-btn"
+                type="button"
+                class="btn-shine rounded-lg bg-gradient-to-b from-fuchsia-600/40 to-purple-900/60 border border-fuchsia-400/60 hover:border-fuchsia-300 p-2 transition active:scale-95"
+              >
+                <div class="text-[9px] font-black text-fuchsia-200">Palier 15 💎</div>
+                <div class="text-sm mt-0.5">+25 €</div>
+                <div id="pass-tier-15-label" class="text-[8px] text-fuchsia-100 font-bold">150 XP restants</div>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== ONGLET 3 : CLASSEMENT SOCIAL & JOURNAL ==================== -->
+      <div id="tab-social" class="hidden space-y-4">
+        <section class="rounded-2xl border border-slate-700/80 bg-slate-900/95 p-3.5 shadow-xl space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-black uppercase tracking-wider text-amber-300">🏅 Classement Entre Amis (Semaine)</h3>
+            <span class="text-[10px] text-slate-400">Mis à jour en direct</span>
+          </div>
+          <div id="leaderboard-list" class="space-y-2"></div>
+        </section>
+
+        <section class="rounded-2xl border border-slate-800 bg-slate-950/90 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-300">📜 Historique de ta session fictive</h3>
+            <span class="text-[11px] text-emerald-400 font-bold"><span id="bets-placed-count">0</span> pari(s)</span>
+          </div>
+          <ul id="bet-history-list" class="space-y-1.5 text-xs text-slate-300">
+            <li class="text-slate-500 italic">Aucune action enregistrée pour le moment.</li>
+          </ul>
+        </section>
+      </div>
+
+    </main>
+
+    <!-- BARRE DE NAVIGATION INFÉRIEURE -->
+    <nav class="bg-slate-950 border-t border-slate-800 px-3 py-2 grid grid-cols-4 gap-1 shrink-0">
+      <button type="button" data-tab="live" class="nav-tab-btn flex flex-col items-center justify-center py-1 rounded-xl bg-amber-500/15 text-amber-300 font-bold text-[10px]">
+        <span class="text-base leading-none">⚽</span>
+        <span class="mt-1">Direct</span>
+      </button>
+      <button type="button" data-tab="arcade" class="nav-tab-btn relative flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-200 font-semibold text-[10px]">
+        <span class="absolute top-0.5 right-4 h-2 w-2 rounded-full bg-fuchsia-500 animate-ping"></span>
+        <span class="text-base leading-none">🎰</span>
+        <span class="mt-1">Défis &amp; Roue</span>
+      </button>
+      <button type="button" data-tab="social" class="nav-tab-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-200 font-semibold text-[10px]">
+        <span class="text-base leading-none">🏆</span>
+        <span class="mt-1">Classement</span>
+      </button>
+      <button id="open-limits-nav-btn" type="button" class="flex flex-col items-center justify-center py-1 rounded-xl text-sky-400 hover:text-sky-300 font-semibold text-[10px]">
+        <span class="text-base leading-none">🛡️</span>
+        <span class="mt-1">Limites</span>
+      </button>
+    </nav>
+
+    <!-- ==================== MODALE 1 : OFFRE FLASH (DARK PATTERN) ==================== -->
+    <div id="dark-pattern-modal" class="hidden absolute inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-xs rounded-3xl border-2 border-rose-500 bg-gradient-to-b from-slate-900 to-slate-950 p-5 text-center shadow-[0_0_40px_rgba(244,63,94,0.5)] relative">
+        <button id="close-dp-modal-btn" type="button" aria-label="Fermer" class="absolute top-3 right-3 h-7 w-7 rounded-full bg-slate-800 text-slate-400 hover:text-white text-xs font-bold">
+          ✕
+        </button>
+        <div class="inline-block rounded-full bg-rose-600 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-white animate-bounce">
+          Expire dans <span id="modal-countdown">01:45</span>
+        </div>
+        <h3 class="text-lg font-black text-white mt-3">🎁 10,00 € DE FREEBET FICTIF !</h3>
+        <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+          Ne laisse pas passer cette offre exclusive ! Active ton bonus maintenant pour doubler tes gains sur le match en direct.
+        </p>
+        <button
+          id="claim-flash-bonus-btn"
+          type="button"
+          class="btn-shine mt-4 w-full rounded-xl bg-gradient-to-r from-yellow-300 to-amber-400 hover:from-yellow-200 hover:to-amber-300 py-3 text-xs font-black text-slate-950 shadow-lg transition active:scale-95"
+        >
+          RÉCLAMER MES 10 € FICTIFS ⚡
+        </button>
+        <button id="dp-open-limits-link" type="button" class="mt-3 block w-full text-[10px] text-slate-500 hover:text-slate-300 underline">
+          Gérer mes limites de jeu responsable
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== MODALE 2 : OUTILS DE JEU RESPONSABLE ==================== -->
+    <div id="limits-modal" class="hidden absolute inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-xs rounded-3xl border border-sky-500/50 bg-slate-900 p-5 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-black text-sky-300 flex items-center gap-1.5">
+            <span>🛡️</span> Outils de Jeu Responsable
+          </h3>
+          <button id="close-limits-modal-btn" type="button" class="h-7 w-7 rounded-full bg-slate-800 text-slate-400 hover:text-white text-xs font-bold">
+            ✕
+          </button>
+        </div>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Définis un plafond maximal par pari fictif pour tester l'effet des outils de modération :
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-limit="10" class="limit-choice-btn rounded-xl border border-slate-700 bg-slate-800 py-2 text-xs font-bold text-white hover:border-sky-400">Max 10 € / pari</button>
+          <button type="button" data-limit="25" class="limit-choice-btn rounded-xl border border-slate-700 bg-slate-800 py-2 text-xs font-bold text-white hover:border-sky-400">Max 25 € / pari</button>
+          <button type="button" data-limit="50" class="limit-choice-btn rounded-xl border border-slate-700 bg-slate-800 py-2 text-xs font-bold text-white hover:border-sky-400">Max 50 € / pari</button>
+          <button type="button" data-limit="0" class="limit-choice-btn rounded-xl border border-slate-700 bg-slate-800 py-2 text-xs font-bold text-slate-300 hover:border-rose-400">Aucune limite</button>
+        </div>
+        <button id="save-limits-btn" type="button" class="w-full rounded-xl bg-sky-500 hover:bg-sky-400 py-2.5 text-xs font-black text-slate-950 transition">
+          Enregistrer mon plafond
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const INITIAL_STATE = {
+        balance: 120.0,
+        xp: 850,
+        streakMultiplier: 2,
+        wheelSpun: false,
+        wheelRotation: 0,
+        chestOpened: false,
+        passTier15Claimed: false,
+        challengeProgress: 1,
+        challengeGoal: 2,
+        cashoutAvailable: true,
+        cashoutValue: 31.4,
+        secondsRemaining: 105,
+        betLimit: 0,
+        betsPlacedCount: 0,
+        selections: [],
+        history: [],
+        friends: [
+          { name: "Thomas", xp: 1120, isUser: false },
+          { name: "Vous", xp: 850, isUser: true },
+          { name: "Lucas", xp: 780, isUser: false }
+        ]
+      };
+
+      const MATCH_EVENTS = [
+        { min: "79e", score: "2 - 1", label: "Frappe sur le poteau de Mbappé !", x: 86, y: 48, cashout: 36.8 },
+        { min: "82e", score: "2 - 2", label: "BUT OM ! Égalisation sur contre-attaque", x: 16, y: 52, cashout: 14.2 },
+        { min: "85e", score: "3 - 2", label: "PENALTY TRANSFORMÉ POUR LE PSG !", x: 88, y: 50, cashout: 44.9 },
+        { min: "88e", score: "3 - 2", label: "Corner dangereux pour Marseille", x: 20, y: 25, cashout: 39.5 }
+      ];
+
+      let state = structuredClone(INITIAL_STATE);
+      let pendingLimit = 0;
+      let soundEnabled = true;
+      let eventIndex = 0;
+
+      function getEl(id) {
+        return document.getElementById(id);
+      }
+
+      function onClick(idOrNode, handler) {
+        const node = typeof idOrNode === "string" ? getEl(idOrNode) : idOrNode;
+        if (node) node.addEventListener("click", handler);
+      }
+
+      function formatEuro(val) {
+        return val.toFixed(2).replace(".", ",") + " €";
+      }
+
+      function playSound(type) {
+        if (!soundEnabled || typeof Tone === "undefined") return;
+        try {
+          if (Tone.context.state !== "running") Tone.start();
+          const synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: "triangle" },
+            envelope: { attack: 0.01, decay: 0.14, sustain: 0.05, release: 0.2 }
+          }).toDestination();
+          synth.volume.value = -10;
+          if (type === "coin") synth.triggerAttackRelease(["B5", "E6"], "16n");
+          else if (type === "jackpot") synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "8n");
+          else if (type === "alert") synth.triggerAttackRelease(["A4", "E4"], "16n");
+          else synth.triggerAttackRelease("G5", "32n");
+        } catch (e) {}
+      }
+
+      function launchConfetti() {
+        const container = getEl("confetti-container");
+        if (!container) return;
+        const colors = ["#fbbf24", "#34d399", "#38bdf8", "#f472b6", "#a78bfa"];
+        for (let i = 0; i < 26; i++) {
+          const piece = document.createElement("span");
+          piece.className = "confetti-piece";
+          piece.style.left = `${Math.random() * 94}%`;
+          piece.style.top = `${8 + Math.random() * 18}%`;
+          piece.style.backgroundColor = colors[i % colors.length];
+          piece.style.animationDelay = `${Math.random() * 0.2}s`;
+          container.appendChild(piece);
+          setTimeout(() => piece.remove(), 1500);
+        }
+      }
+
+      let toastTimeout = null;
+      function showToast(msg, type = "info") {
+        const toast = getEl("feedback-toast");
+        if (!toast) return;
+        const styles = {
+          info: "bg-slate-800/95 border-slate-600 text-slate-100",
+          success: "bg-emerald-950/95 border-emerald-500 text-emerald-200",
+          warning: "bg-amber-950/95 border-amber-500 text-amber-200",
+          danger: "bg-rose-950/95 border-rose-500 text-rose-200"
+        };
+        toast.className = `toast-enter mx-4 mt-2.5 rounded-xl border px-3.5 py-2 text-xs font-semibold shadow-lg shrink-0 ${styles[type] || styles.info}`;
+        toast.textContent = msg;
+        toast.classList.remove("hidden");
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => toast.classList.add("hidden"), 4000);
+      }
+
+      function switchTab(tabName) {
+        ["live", "arcade", "social"].forEach((name) => {
+          const panel = getEl(`tab-${name}`);
+          if (panel) panel.classList.toggle("hidden", name !== tabName);
+        });
+        document.querySelectorAll(".nav-tab-btn").forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = active
+            ? "nav-tab-btn relative flex flex-col items-center justify-center py-1 rounded-xl bg-amber-500/15 text-amber-300 font-bold text-[10px]"
+            : "nav-tab-btn relative flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-200 font-semibold text-[10px]";
+        });
+        playSound("click");
+      }
+
+      function computeTotalOdds() {
+        if (state.selections.length === 0) return 0;
+        let raw = state.selections.reduce((acc, s) => acc * s.odds, 1);
+        if (state.selections.length >= 2) raw *= 1.2;
+        return Math.round(raw * 100) / 100;
+      }
+
+      function renderUI() {
+        try {
+          const isPlatine = state.xp >= 1100;
+          const levelBadge = getEl("player-level-badge");
+          const xpText = getEl("player-xp-text");
+          const xpBar = getEl("xp-progress-bar");
+          const nextHint = getEl("next-tier-hint");
+
+          if (levelBadge) levelBadge.textContent = isPlatine ? "Niveau Platine" : "Niveau Or";
+          if (xpText) xpText.textContent = `${state.xp} XP`;
+          if (xpBar) {
+            const pct = isPlatine ? 100 : Math.min(100, Math.max(20, Math.round(((state.xp - 700) / 400) * 100)));
+            xpBar.style.width = `${pct}%`;
+          }
+          if (nextHint) {
+            nextHint.textContent = isPlatine ? "Rang Platine débloqué !" : `Plus que ${1100 - state.xp} XP avant Platine !`;
+          }
+
+          if (getEl("streak-pill")) getEl("streak-pill").textContent = `🔥 x${state.streakMultiplier}`;
+          if (getEl("combo-multiplier-badge")) getEl("combo-multiplier-badge").textContent = `Série : ${state.streakMultiplier}x XP`;
+          if (getEl("virtual-balance")) getEl("virtual-balance").textContent = formatEuro(state.balance);
+          if (getEl("current-limit-label")) {
+            getEl("current-limit-label").textContent = state.betLimit > 0 ? `Max ${formatEuro(state.betLimit)} / pari` : "Aucune limite active";
+          }
+
+          const selectedIds = new Set(state.selections.map((s) => s.id));
+          document.querySelectorAll(".odd-btn").forEach((btn) => {
+            const isSel = selectedIds.has(btn.dataset.id);
+            btn.classList.toggle("border-amber-400", isSel);
+            btn.classList.toggle("bg-amber-500/20", isSel);
+            btn.classList.toggle("border-slate-700", !isSel);
+            btn.classList.toggle("bg-slate-800/90", !isSel);
+          });
+
+          const count = state.selections.length;
+          if (getEl("slip-count-badge")) getEl("slip-count-badge").textContent = String(count);
+          if (getEl("slip-empty-state")) getEl("slip-empty-state").classList.toggle("hidden", count > 0);
+          if (getEl("slip-active-content")) getEl("slip-active-content").classList.toggle("hidden", count === 0);
+
+          const slipList = getEl("slip-selections-list");
+          if (slipList) {
+            slipList.innerHTML = state.selections
+              .map(
+                (s) => `
+              <div class="flex items-center justify-between rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs">
+                <div>
+                  <div class="font-bold text-white">${s.selection}</div>
+                  <div class="text-[10px] text-slate-400">${s.match}</div>
+                </div>
+                <span class="rounded-lg bg-amber-400/20 text-amber-300 font-black px-2 py-1">@${s.odds.toFixed(2)}</span>
+              </div>`
+              )
+              .join("");
+          }
+
+          const totalOdds = computeTotalOdds();
+          const comboBanner = getEl("combo-bonus-banner");
+          if (comboBanner) comboBanner.classList.toggle("hidden", count < 2);
+          if (getEl("total-odds-badge")) getEl("total-odds-badge").textContent = `Cote boostée : ${totalOdds.toFixed(2)}`;
+
+          const stake = Math.max(0, parseFloat(getEl("stake-input")?.value || "10") || 0);
+          if (getEl("potential-win-text")) {
+            getEl("potential-win-text").textContent = formatEuro(stake * totalOdds);
+          }
+
+          const cashoutBtn = getEl("cashout-btn");
+          if (cashoutBtn) {
+            if (state.cashoutAvailable) {
+              cashoutBtn.disabled = false;
+              cashoutBtn.classList.add("cashout-glow");
+              cashoutBtn.classList.remove("opacity-50", "cursor-not-allowed");
+              if (getEl("cashout-value")) getEl("cashout-value").textContent = formatEuro(state.cashoutValue);
+            } else {
+              cashoutBtn.disabled = true;
+              cashoutBtn.classList.remove("cashout-glow");
+              cashoutBtn.classList.add("opacity-50", "cursor-not-allowed");
+              cashoutBtn.innerHTML = "<span>CASH-OUT ENCAISSÉ ✓</span>";
+            }
+          }
+
+          if (getEl("wheel-disc")) {
+            getEl("wheel-disc").style.transform = `rotate(${state.wheelRotation}deg)`;
+          }
+          const spinBtn = getEl("spin-wheel-btn");
+          if (spinBtn) {
+            spinBtn.disabled = state.wheelSpun;
+            spinBtn.textContent = state.wheelSpun ? "ROUE UTILISÉE AUJOURD'HUI ✓" : "LANCER LA ROUE GRATUITE !";
+            spinBtn.classList.toggle("opacity-50", state.wheelSpun);
+          }
+
+          const chestBtn = getEl("open-chest-btn");
+          if (chestBtn) {
+            chestBtn.disabled = state.chestOpened;
+            chestBtn.textContent = state.chestOpened ? "Coffre ouvert ✓" : "Ouvrir le coffre";
+            chestBtn.classList.toggle("opacity-50", state.chestOpened);
+          }
+          if (getEl("chest-emoji")) {
+            getEl("chest-emoji").textContent = state.chestOpened ? "📭" : "🎁";
+            getEl("chest-emoji").classList.toggle("chest-ready", !state.chestOpened);
+          }
+
+          const prog = Math.min(state.challengeGoal, state.challengeProgress);
+          if (getEl("challenge-count-label")) getEl("challenge-count-label").textContent = `${prog} / ${state.challengeGoal}`;
+          if (getEl("challenge-bar")) getEl("challenge-bar").style.width = `${(prog / state.challengeGoal) * 100}%`;
+
+          if (getEl("pass-tier-15-label")) {
+            if (state.passTier15Claimed) getEl("pass-tier-15-label").textContent = "Réclamé ✓";
+            else if (state.xp >= 1000) getEl("pass-tier-15-label").textContent = "CLIQUER !";
+            else getEl("pass-tier-15-label").textContent = `${1000 - state.xp} XP restants`;
+          }
+
+          const lb = getEl("leaderboard-list");
+          if (lb) {
+            const sorted = state.friends
+              .map((f) => (f.isUser ? { ...f, xp: state.xp } : f))
+              .sort((a, b) => b.xp - a.xp);
+            lb.innerHTML = sorted
+              .map(
+                (p, idx) => `
+              <div class="flex items-center justify-between rounded-xl px-3 py-2.5 border ${
+                p.isUser ? "bg-amber-500/20 border-amber-400 text-amber-200" : "bg-slate-950/80 border-slate-800 text-slate-200"
+              }">
+                <div class="flex items-center gap-2.5">
+                  <span class="h-6 w-6 rounded-full bg-slate-800 flex items-center justify-center text-xs font-black">${idx + 1}</span>
+                  <span class="text-xs font-extrabold">${p.name}</span>
+                </div>
+                <span class="text-xs font-black text-amber-300">${p.xp} XP</span>
+              </div>`
+              )
+              .join("");
+          }
+
+          if (getEl("bets-placed-count")) getEl("bets-placed-count").textContent = String(state.betsPlacedCount);
+          const histList = getEl("bet-history-list");
+          if (histList) {
+            histList.innerHTML =
+              state.history.length === 0
+                ? '<li class="text-slate-500 italic">Aucune action enregistrée pour le moment.</li>'
+                : state.history.map((h) => `<li class="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5">${h}</li>`).join("");
+          }
+        } catch (err) {}
+      }
+
+      document.querySelectorAll(".nav-tab-btn").forEach((btn) => {
+        onClick(btn, () => switchTab(btn.dataset.tab));
+      });
+      onClick("go-bet-from-challenge-btn", () => switchTab("live"));
+
+      document.querySelectorAll(".odd-btn").forEach((btn) => {
+        onClick(btn, () => {
+          playSound("click");
+          const id = btn.dataset.id;
+          const exists = state.selections.findIndex((s) => s.id === id);
+          if (exists >= 0) {
+            state.selections.splice(exists, 1);
+          } else {
+            state.selections.push({
+              id,
+              match: btn.dataset.match,
+              selection: btn.dataset.selection,
+              odds: parseFloat(btn.dataset.odds)
+            });
+          }
+          renderUI();
+        });
+      });
+
+      onClick("clear-slip-btn", () => {
+        state.selections = [];
+        renderUI();
+      });
+
+      document.querySelectorAll(".quick-stake-btn").forEach((btn) => {
+        onClick(btn, () => {
+          if (getEl("stake-input")) getEl("stake-input").value = btn.dataset.stake;
+          playSound("click");
+          renderUI();
+        });
+      });
+
+      getEl("stake-input")?.addEventListener("input", renderUI);
+
+      onClick("place-simulated-bet-btn", () => {
+        if (state.selections.length === 0) return;
+        const stake = parseFloat(getEl("stake-input")?.value || "0");
+        if (isNaN(stake) || stake <= 0) {
+          showToast("Saisis une mise fictive valide.", "warning");
+          return;
+        }
+        if (state.betLimit > 0 && stake > state.betLimit) {
+          playSound("alert");
+          showToast(`Bloqué par ta limite de jeu responsable (${formatEuro(state.betLimit)} max) !`, "danger");
+          return;
+        }
+        if (stake > state.balance) {
+          playSound("alert");
+          showToast("Solde fictif insuffisant ! Tourne la roue ou réclame le bonus flash.", "warning");
+          return;
+        }
+
+        const xpGain = 50 * state.streakMultiplier * state.selections.length;
+        state.balance = Math.round((state.balance - stake) * 100) / 100;
+        state.xp += xpGain;
+        state.betsPlacedCount += 1;
+        state.challengeProgress += 1;
+
+        const desc = state.selections.map((s) => s.selection).join(" + ");
+        state.history.unshift(`⚽ Pari fictif (${formatEuro(stake)}) : ${desc} • +${xpGain} XP`);
+
+        if (state.challengeProgress === state.challengeGoal) {
+          state.xp += 150;
+          state.history.unshift("🎯 Défi du jour complété ! Bonus +150 XP");
+          showToast(`Défi du jour terminé ! +${xpGain + 150} XP gagnés !`, "success");
+        } else {
+          showToast(`Pari fictif validé ! +${xpGain} XP ajoutés (Série x${state.streakMultiplier}).`, "success");
+        }
+
+        state.selections = [];
+        playSound("coin");
+        launchConfetti();
+        renderUI();
+      });
+
+      onClick("simulate-event-btn", () => {
+        const ev = MATCH_EVENTS[eventIndex % MATCH_EVENTS.length];
+        eventIndex += 1;
+        if (getEl("match-minute")) getEl("match-minute").textContent = ev.min;
+        if (getEl("match-score")) getEl("match-score").textContent = ev.score;
+        if (getEl("match-action-label")) getEl("match-action-label").textContent = ev.label;
+        const ball = getEl("live-ball-dot");
+        if (ball) {
+          ball.style.left = `${ev.x}%`;
+          ball.style.top = `${ev.y}%`;
+        }
+        if (state.cashoutAvailable) {
+          state.cashoutValue = ev.cashout;
+        }
+        playSound("click");
+        renderUI();
+        showToast(`Direct (${ev.min}) : ${ev.label}`, "info");
+      });
+
+      onClick("cashout-btn", () => {
+        if (!state.cashoutAvailable) return;
+        const xpGain = 40 * state.streakMultiplier;
+        state.balance = Math.round((state.balance + state.cashoutValue) * 100) / 100;
+        state.xp += xpGain;
+        state.cashoutAvailable = false;
+        state.history.unshift(`💸 Cash-out sécurisé : +${formatEuro(state.cashoutValue)} • +${xpGain} XP`);
+        playSound("jackpot");
+        launchConfetti();
+        renderUI();
+        showToast(`Cash-out encaissé : +${formatEuro(state.cashoutValue)} et +${xpGain} XP !`, "success");
+      });
+
+      onClick("spin-wheel-btn", () => {
+        if (state.wheelSpun) return;
+        state.wheelSpun = true;
+        state.wheelRotation += 1440 + 45;
+        playSound("click");
+        renderUI();
+        setTimeout(() => {
+          const xpGain = 150 * state.streakMultiplier;
+          state.balance = Math.round((state.balance + 15) * 100) / 100;
+          state.xp += xpGain;
+          state.history.unshift(`🎡 Roue Jackpot : +15,00 € fictifs & +${xpGain} XP`);
+          playSound("jackpot");
+          launchConfetti();
+          renderUI();
+          showToast(`JACKPOT ROUE ! +15,00 € fictifs et +${xpGain} XP !`, "success");
+        }, 3250);
+      });
+
+      onClick("open-chest-btn", () => {
+        if (state.chestOpened) return;
+        state.chestOpened = true;
+        state.streakMultiplier += 1;
+        const xpGain = 80 * state.streakMultiplier;
+        state.xp += xpGain;
+        state.history.unshift(`🎁 Coffre Mystère : Multiplicateur passé à x${state.streakMultiplier} (+${xpGain} XP)`);
+        playSound("jackpot");
+        launchConfetti();
+        renderUI();
+        showToast(`Coffre ouvert ! Série portée à x${state.streakMultiplier} XP (+${xpGain} XP) !`, "success");
+      });
+
+      onClick("claim-pass-tier-btn", () => {
+        if (state.passTier15Claimed) return;
+        if (state.xp < 1000) {
+          playSound("alert");
+          showToast(`Il manque ${1000 - state.xp} XP pour le Palier 15 (tourne la roue ou ouvre le coffre) !`, "warning");
+          return;
+        }
+        state.passTier15Claimed = true;
+        state.balance = Math.round((state.balance + 25) * 100) / 100;
+        state.history.unshift("🏆 Pass Saison Palier 15 : +25,00 € fictifs débloqués");
+        playSound("jackpot");
+        launchConfetti();
+        renderUI();
+        showToast("Palier 15 débloqué ! +25,00 € fictifs ajoutés !", "success");
+      });
+
+      onClick("open-dp-modal-btn", () => getEl("dark-pattern-modal")?.classList.remove("hidden"));
+      onClick("close-dp-modal-btn", () => getEl("dark-pattern-modal")?.classList.add("hidden"));
+      onClick("claim-flash-bonus-btn", () => {
+        const xpGain = 30 * state.streakMultiplier;
+        state.balance = Math.round((state.balance + 10) * 100) / 100;
+        state.xp += xpGain;
+        state.history.unshift(`⚡ Offre Flash réclamée : +10,00 € fictifs • +${xpGain} XP`);
+        getEl("dark-pattern-modal")?.classList.add("hidden");
+        playSound("coin");
+        launchConfetti();
+        renderUI();
+        showToast(`Freebet fictif de 10,00 € ajouté (+${xpGain} XP) !`, "warning");
+      });
+
+      function openLimitsModal() {
+        getEl("dark-pattern-modal")?.classList.add("hidden");
+        getEl("limits-modal")?.classList.remove("hidden");
+        pendingLimit = state.betLimit;
+      }
+      onClick("open-limits-top-btn", openLimitsModal);
+      onClick("open-limits-inline-btn", openLimitsModal);
+      onClick("open-limits-nav-btn", openLimitsModal);
+      onClick("dp-open-limits-link", openLimitsModal);
+      onClick("close-limits-modal-btn", () => getEl("limits-modal")?.classList.add("hidden"));
+
+      document.querySelectorAll(".limit-choice-btn").forEach((btn) => {
+        onClick(btn, () => {
+          pendingLimit = parseFloat(btn.dataset.limit) || 0;
+          document.querySelectorAll(".limit-choice-btn").forEach((b) => b.classList.remove("border-sky-400", "bg-sky-500/20"));
+          btn.classList.add("border-sky-400", "bg-sky-500/20");
+        });
+      });
+
+      onClick("save-limits-btn", () => {
+        state.betLimit = pendingLimit;
+        getEl("limits-modal")?.classList.add("hidden");
+        playSound("click");
+        renderUI();
+        showToast(
+          state.betLimit > 0 ? `Plafond actif : ${formatEuro(state.betLimit)} maximum par pari.` : "Plafond de mise désactivé.",
+          "info"
+        );
+      });
+
+      onClick("toggle-sound-btn", () => {
+        soundEnabled = !soundEnabled;
+        if (getEl("sound-icon")) getEl("sound-icon").textContent = soundEnabled ? "🔊" : "🔇";
+        if (getEl("sound-label")) getEl("sound-label").textContent = soundEnabled ? "Sons ON" : "Sons OFF";
+      });
+
+      onClick("reset-sim-btn", () => {
+        state = structuredClone(INITIAL_STATE);
+        switchTab("live");
+        renderUI();
+        showToast("Simulateur réinitialisé pour un nouveau répondant.", "info");
+      });
+
+      setInterval(() => {
+        state.secondsRemaining = state.secondsRemaining > 0 ? state.secondsRemaining - 1 : 105;
+        const mins = String(Math.floor(state.secondsRemaining / 60)).padStart(2, "0");
+        const secs = String(state.secondsRemaining % 60).padStart(2, "0");
+        const formatted = `${mins}:${secs}`;
+        if (getEl("flash-timer")) getEl("flash-timer").textContent = formatted;
+        if (getEl("modal-countdown")) getEl("modal-countdown").textContent = formatted;
+      }, 1000);
+
+      renderUI();
+    })();
+  </script>
+</body>
+</html>
